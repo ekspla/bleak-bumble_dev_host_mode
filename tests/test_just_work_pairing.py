@@ -14,6 +14,7 @@ CONN_ADDR = "F1:F1:F1:F1:F1:F1"
 CLIENT_BD_ADDR = "F0:F1:F2:F3:F4:F5"
 HEART_RATE_SERVICE = "0000180d-0000-1000-8000-00805f9b34fb"
 HEART_RATE_MEASUREMENT = "00002a37-0000-1000-8000-00805f9b34fb"
+HEART_RATE_CONTROL_POINT = "00002a39-0000-1000-8000-00805f9b34fb"
 
 SVC = Service(
     HEART_RATE_SERVICE,
@@ -21,7 +22,13 @@ SVC = Service(
         Characteristic(
             HEART_RATE_MEASUREMENT,
             Characteristic.Properties.READ,
-            Characteristic.READ_REQUIRES_AUTHENTICATION,
+            Characteristic.READ_REQUIRES_ENCRYPTION,
+            bytes(1),
+        ),
+        Characteristic(
+            HEART_RATE_CONTROL_POINT,
+            Characteristic.Properties.WRITE,
+            Characteristic.WRITE_REQUIRES_AUTHENTICATION,
             bytes(1),
         ),
     ],
@@ -55,6 +62,17 @@ async def test_just_work_pairing():
         hrm_char = client.services.get_characteristic(HEART_RATE_MEASUREMENT)
         val = await client.read_gatt_char(hrm_char)
         assert bytes(val) == bytes(1)
+
+    # Just-Works Pairing / Write to a characteristc that requires authentication
+    # --> should fail to write.
+    async with BleakClient(
+        CONN_ADDR, backend=BleakClientBumble, cfg=test_transport
+    ) as client:
+        await client.pair()
+        hrcp_char = client.services.get_characteristic(HEART_RATE_CONTROL_POINT)
+        with pytest.raises(Exception, match="ATT_Error") as e:
+            val = await client.write_gatt_char(hrcp_char, b"\x01")
+        assert "INSUFFICIENT_AUTHENTICATION" in str(e.value)
 
 
 # Suppress warning from Session.start_encryption() in `bumble/smp.py`
