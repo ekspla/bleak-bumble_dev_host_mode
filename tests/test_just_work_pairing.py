@@ -83,9 +83,7 @@ async def test_just_work_pairing():
 async def test_bonding_unpairing():
     # Using resolvable private address.
     peripheral_irk = generate_irk()
-    peripheral_random_address = Address.generate_private_address(
-        irk=peripheral_irk
-    )
+    peripheral_random_address = Address.generate_private_address(irk=peripheral_irk)
     CONN_ADDR = str(peripheral_random_address)
 
     conn_dev = get_device(CONN_ADDR)
