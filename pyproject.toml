@@ -24,7 +24,7 @@ classifiers = [
 [tool.poetry.dependencies]
 python = ">=3.11"
 bleak = "3.1.0"
-bumble = { git = "https://github.com/google/bumble.git", tag = "v0.0.237" }
+bumble = { git = "https://github.com/google/bumble.git", tag = "v0.0.238" }
 
 [tool.poetry.group.dev.dependencies]
 black = "^25.1.0"

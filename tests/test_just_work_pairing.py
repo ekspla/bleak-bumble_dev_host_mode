@@ -6,6 +6,8 @@ import pytest
 from bleak import BleakClient
 from bumble.device import DeviceConfiguration
 from bumble.gatt import Characteristic, Service
+from bumble.hci import Address
+from bumble.helpers import generate_irk
 
 from bleak_bumble.client import BleakClientBumble
 from tests.test_utils import get_device, test_transport
@@ -79,13 +81,26 @@ async def test_just_work_pairing():
 @pytest.mark.filterwarnings("ignore::DeprecationWarning:bumble.*")
 @pytest.mark.asyncio
 async def test_bonding_unpairing():
+    # Using resolvable private address.
+    peripheral_irk = generate_irk()
+    peripheral_random_address = Address.generate_private_address(
+        irk=peripheral_irk
+    )
+    CONN_ADDR = str(peripheral_random_address)
+
     conn_dev = get_device(CONN_ADDR)
+    conn_dev.irk = peripheral_irk
     conn_dev.add_services([SVC])
     await conn_dev.power_on()
     await conn_dev.start_advertising(auto_restart=True)
 
+    # Central device configuration
     dev_cfg = DeviceConfiguration.from_dict(
-        {"name": "client", "address": CLIENT_BD_ADDR, "keystore": "JsonKeyStore"}
+        {
+            "name": "client",
+            "address": CLIENT_BD_ADDR,
+            "keystore": "JsonKeyStore",
+        }
     )
 
     # With JsonKeyStore, pair
@@ -105,6 +120,9 @@ async def test_bonding_unpairing():
     async with BleakClient(
         CONN_ADDR, backend=BleakClientBumble, cfg=test_transport, dev_cfg=dev_cfg
     ) as client:
+        key = await client._backend._dev.keystore.get(CONN_ADDR)
+        assert key is not None
+
         hrm_char = client.services.get_characteristic(HEART_RATE_MEASUREMENT)
         await client._backend._connection.encrypt()
         val = await client.read_gatt_char(hrm_char)
@@ -113,7 +131,6 @@ async def test_bonding_unpairing():
         await client.unpair()
         key = await client._backend._dev.keystore.get(CONN_ADDR)
         assert key is None
-        await client.unpair()
 
     # Without a key in the keystore (unpaired), encrypt
     # --> should fail to encrypt.
